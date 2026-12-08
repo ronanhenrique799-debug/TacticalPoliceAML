@@ -5,11 +5,12 @@
 #include <cstring>
 #include <cstdlib>
 #include <cstdint>
+#include <sys/stat.h>
 #include <vector>
 #include <unordered_set>
 #include <algorithm>
 
-MYMOD(net.rnz.tacticalpolice, Tactical Police AI, 1.1, RNZ)
+MYMOD(net.rnz.tacticalpolice, Tactical Police AI, 1.2, RNZ)
 
 // ==========================================================
 // ESTRUTURAS DA ENGINE (RENDERWARE / GTA SA)
@@ -121,20 +122,26 @@ static void WriteDefaultIniFile(const char* fullPath)
 
 static void LoadOrCreateIni()
 {
+    char dirPath[512];
     char fullPath[512];
     const char* cfgDir = aml->GetConfigPath();
+
     if (cfgDir && cfgDir[0] != '\0')
     {
-        size_t len = std::strlen(cfgDir);
-        if (cfgDir[len - 1] == '/')
-            std::snprintf(fullPath, sizeof(fullPath), "%sTacticalPolice.ini", cfgDir);
-        else
-            std::snprintf(fullPath, sizeof(fullPath), "%s/TacticalPolice.ini", cfgDir);
+        std::snprintf(dirPath, sizeof(dirPath), "%s", cfgDir);
+        size_t len = std::strlen(dirPath);
+        while (len > 0 && dirPath[len - 1] == '/')
+        {
+            dirPath[--len] = '\0';
+        }
     }
     else
     {
-        std::snprintf(fullPath, sizeof(fullPath), "/storage/emulated/0/Android/data/com.rockstargames.gtasa/configs/TacticalPolice.ini");
+        std::snprintf(dirPath, sizeof(dirPath), "/storage/emulated/0/Android/data/com.rockstargames.gtasa/configs");
     }
+
+    mkdir(dirPath, 0777);
+    std::snprintf(fullPath, sizeof(fullPath), "%s/TacticalPolice.ini", dirPath);
 
     FILE* f = std::fopen(fullPath, "r");
     if (!f)
@@ -462,25 +469,21 @@ static void ProcessSmartPoliceAI(void* playerPed)
 
             if (sector == 0)
             {
-                // Emboscada a frente da rota
                 candidate.x = playerPos.x + dir.x * 36.0f + side.x * 13.0f;
                 candidate.y = playerPos.y + dir.y * 36.0f + side.y * 13.0f;
             }
             else if (sector == 1)
             {
-                // Beco / flanco esquerdo
                 candidate.x = playerPos.x - side.x * 30.0f + dir.x * 6.0f;
                 candidate.y = playerPos.y - side.y * 30.0f + dir.y * 6.0f;
             }
             else if (sector == 2)
             {
-                // Beco / flanco direito
                 candidate.x = playerPos.x + side.x * 30.0f + dir.x * 6.0f;
                 candidate.y = playerPos.y + side.y * 30.0f + dir.y * 6.0f;
             }
             else
             {
-                // Retaguarda (atras do jogador)
                 candidate.x = playerPos.x - dir.x * 28.0f + side.x * 9.0f;
                 candidate.y = playerPos.y - dir.y * 28.0f + side.y * 9.0f;
             }
@@ -624,7 +627,6 @@ DECL_HOOK(bool, CPedDamageResponseCalculator_ComputeWillKillPed, void* self, voi
 
 DECL_HOOKv(CPed_RemoveBodyPart, void* self, int bodyPart, int direction)
 {
-    // Impede decapitação/explosão instantânea da cabeça (bodyPart == 9) nos policiais com vida alta
     if (g_CfgAntiOneShotHeadshot && bodyPart == 9 && self && g_KnownCopSet.find(self) != g_KnownCopSet.end())
     {
         if (GetCopCurrentHealth(self) > 65.0f)
@@ -662,9 +664,9 @@ DECL_HOOKv(CGame_Process)
 }
 
 // ==========================================================
-// INICIALIZACAO DO MOD NO AML 2.0
+// INICIALIZACAO DO MOD NO AML 2.0 (COM VISIBILITY DEFAULT)
 // ==========================================================
-extern "C" void OnModLoad()
+extern "C" __attribute__((visibility("default"))) void OnModLoad()
 {
     logger->SetTag("TacticalPoliceAML");
     LoadOrCreateIni();
@@ -732,5 +734,5 @@ extern "C" void OnModLoad()
 
     ApplyPoliceAlliesHostility();
     UpgradePoliceAccuracyAndWeapons();
-    logger->Info("TacticalPoliceAML v1.1 pronto e ativo!");
+    logger->Info("TacticalPoliceAML v1.2 pronto e ativo!");
 }
