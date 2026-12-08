@@ -528,6 +528,6 @@ extern "C" void OnModLoad()
     }
 
     ApplyPoliceAlliesHostility();
-    UpgradePoliceWeapons();
+    UpgradePoliceAccuracyAndWeapons();
     logger->Info("TacticalPoliceAML carregado com sucesso!");
 }
